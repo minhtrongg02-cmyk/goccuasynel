@@ -61,7 +61,10 @@ h1{font-size:22px;font-weight:700;line-height:1.25}
 .tai-khoan{display:inline-block;padding:4px 0;color:var(--phu);font-weight:500;text-underline-offset:3px}
 .dinh-vi{margin-top:10px;font-weight:500;font-size:13.5px}
 .so-do{margin-top:4px;font-size:12px;color:var(--phu)}
-.hai-nut{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.hai-nut{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.hai-nut .nut{padding-left:6px;padding-right:6px;white-space:nowrap}
+.tinh-size h2{padding-right:44px;padding-top:6px}
+.tinh-size .loai{margin:10px 0 0;font-size:12.5px;color:var(--phu)}
 
 /* ===== Tầng 2 ===== */
 section{scroll-margin-top:8px}
@@ -269,6 +272,7 @@ body.khoa{position:fixed;left:0;right:0;overflow:hidden}
 .chi-tiet .gia b{font-size:24px}
 .chi-tiet .gia s{font-size:15px}
 .ghi-chu{font-size:12.5px;color:var(--phu)}
+#mua-set{margin-top:22px}
 #mua-set h2{margin-bottom:10px}
 .set-ngang{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 16px 4px;scroll-padding:0 16px}
 .set-ngang::-webkit-scrollbar{display:none}
@@ -293,6 +297,7 @@ body.khoa{position:fixed;left:0;right:0;overflow:hidden}
 .so-do input{width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--vien);border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:16px}
 .ket-qua-size{display:block;font-weight:600;font-size:13.5px;margin:6px 0}
 .ket-qua-size:empty{display:none}
+.loai:has(+.ket-qua-size:empty){display:none}
 .phoi-luoi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
 .phoi-mon{display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer;min-width:0}
 .phoi-anh{display:block;position:relative;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#ccc}
@@ -353,6 +358,7 @@ body.khoa{position:fixed;left:0;right:0;overflow:hidden}
     <p class="so-do" id="so-do"></p>
     <div class="hai-nut">
       <button class="nut" type="button" data-toi="tu-do">Xem tủ đồ</button>
+      <button class="nut vien" type="button" id="nut-chon-size" aria-haspopup="dialog">Chọn size</button>
       <button class="nut vien" type="button" data-toi="hop-tac">Hợp tác</button>
     </div>
   </header>
@@ -1017,7 +1023,7 @@ let soDo = { cao: "", can: "" };   // chỉ lưu trên máy người xem
 try { soDo = { ...soDo, ...JSON.parse(localStorage.getItem("synel-so-do")) }; } catch {}
 const htmlNhapSize = () => `
   <div class="y chon-size">
-    <h3>Chọn size giúp bạn</h3>
+    <h3>Số đo của bạn</h3>
     <div class="so-do">
       <label>Chiều cao (cm)<input type="text" inputmode="decimal" data-so="cao" value="${sach(soDo.cao)}" placeholder="168" autocomplete="off"></label>
       <label>Cân nặng (kg)<input type="text" inputmode="decimal" data-so="can" value="${sach(soDo.can)}" placeholder="55" autocomplete="off"></label>
@@ -1027,8 +1033,9 @@ const htmlNhapSize = () => `
 function capNhatSize() {
   const cao = soCao(soDo.cao), can = parseFloat(String(soDo.can).replace(",", "."));
   const du = cao >= 100 && cao <= 220 && can >= 30 && can <= 150;
-  $("pp-cuon").querySelectorAll("[data-size-ma]").forEach(el => {
-    const sp = danhSach.find(x => String(x.ma) === el.dataset.sizeMa);
+  $("pp-cuon").querySelectorAll("[data-size-ma],[data-size-chung]").forEach(el => {
+    const chung = el.dataset.sizeChung;   // popup "Chọn size": không gắn với món nào
+    const sp = chung ? { danhMuc: chung } : danhSach.find(x => String(x.ma) === el.dataset.sizeMa);
     if (!sp || (!soDo.cao && !soDo.can)) return el.textContent = "";
     if (!du) return el.textContent = "Nhập đủ chiều cao và cân nặng, ví dụ 168 và 55.";
     const rieng = goiYSize(docBangSize(sp.bangSize), cao, can);
@@ -1044,6 +1051,18 @@ $("pp-cuon").addEventListener("input", e => {
 });
 const coBangSize = sp => sp.danhMuc !== "Phụ kiện" || docBangSize(sp.bangSize).length > 0;
 const htmlKetQua = sp => `<p class="ket-qua-size" data-size-ma="${sach(sp.ma)}" aria-live="polite"></p>`;
+
+// Nút "Chọn size" ở đầu trang: tính chung cho áo và quần
+$("nut-chon-size").addEventListener("click", e => {
+  if (lop || dangDong) return;
+  nutTruocDo = e.currentTarget;
+  setDangXem = "";
+  const o = (loai, ten) => `<p class="loai">${ten}</p><p class="ket-qua-size" data-size-chung="${loai}" aria-live="polite"></p>`;
+  $("pp-cuon").innerHTML = `<div class="chi-tiet tinh-size"><h2 id="pp-ten">Chọn size tự động</h2>${htmlNhapSize()}${o("Áo", "Áo / áo khoác")}${o("Quần", "Quần")}</div>`;
+  $("pp-chan").hidden = true;
+  capNhatSize();
+  hienLop($("nen-mo"), $("nut-dong"));
+});
 
 // ---------- Mua theo set ----------
 // Chỉ hiện set có từ 2 món trở lên
