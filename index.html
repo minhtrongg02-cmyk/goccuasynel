@@ -994,22 +994,21 @@ const BANG_SIZE_CHUNG = [
 // Áo: chiều cao và cân nặng lệch size thì lấy size lớn hơn. Quần: tính theo cân nặng.
 function goiYChung(cao, can, laQuan) {
   const B = BANG_SIZE_CHUNG, cuoi = B[B.length - 1], dau = B[0];
-  if (cao > cuoi.cao[1] || can > cuoi.can[1] || (cao < dau.cao[0] && can < dau.can[0]))
-    return "Số đo nằm ngoài bảng size chung, bạn hỏi shop trước khi mua.";
-  const iCao = B.findIndex(z => Math.floor(cao) <= z.cao[1]), iCan = B.findIndex(z => Math.floor(can) <= z.can[1]);
-  if (laQuan) return `Size gợi ý: ${B[iCan].ten} (quần số ${B[iCan].quan})`;
+  // Số đo ngoài bảng vẫn trả size gần nhất, kèm lời nhắc
+  const viTri = (so, loai) => { const i = B.findIndex(z => Math.floor(so) <= z[loai][1]); return i < 0 ? B.length - 1 : i; };
+  const iCao = viTri(cao, "cao"), iCan = viTri(can, "can");
+  const to = can > cuoi.can[1] || (!laQuan && cao > cuoi.cao[1]);
+  const beHon = can < dau.can[0] && (laQuan || cao < dau.cao[0]);
+  const nhac = to ? ". Có thể hơi chật, bạn hỏi thêm shop" : beHon ? ". Có thể hơi rộng, bạn hỏi thêm shop" : "";
+  if (laQuan) return `Size gợi ý: ${B[iCan].ten} (quần số ${B[iCan].quan})` + nhac;
   const lon = B[Math.max(iCao, iCan)].ten, nho = B[Math.min(iCao, iCan)].ten;
-  return "Size gợi ý: " + lon + (lon !== nho ? `. Thích mặc ôm thì chọn ${nho}` : "");
+  return "Size gợi ý: " + lon + (nhac || (lon !== nho ? `. Thích mặc ôm thì chọn ${nho}` : ""));
 }
-// Bảng riêng của shop (cột "Bảng size"): chỉ trả lời theo đúng bảng
+// Bảng riêng của shop (cột "Bảng size"): trả về "" nếu số đo không khớp size nào
 function goiYSize(bang, cao, can) {
   const trong = (k, n) => !k || (n >= k[0] && n <= k[1]);
   const hop = bang.filter(z => trong(z.cao, cao) && trong(z.can, can));
-  if (hop.length) return "Size gợi ý: " + hop.map(z => z.ten).join(" hoặc ");
-  const theoCao = bang.filter(z => z.cao && trong(z.cao, cao)).map(z => z.ten).join("/");
-  const theoCan = bang.filter(z => z.can && trong(z.can, can)).map(z => z.ten).join("/");
-  if (theoCao && theoCan) return `Chiều cao hợp size ${theoCao}, cân nặng hợp size ${theoCan}. Bạn hỏi shop trước khi mua.`;
-  return "Số đo nằm ngoài bảng size, bạn hỏi shop trước khi mua.";
+  return hop.length ? "Size gợi ý: " + hop.map(z => z.ten).join(" hoặc ") : "";
 }
 let soDo = { cao: "", can: "" };   // chỉ lưu trên máy người xem
 try { soDo = { ...soDo, ...JSON.parse(localStorage.getItem("synel-so-do")) }; } catch {}
@@ -1027,9 +1026,10 @@ function capNhatSize() {
   const du = cao >= 100 && cao <= 220 && can >= 30 && can <= 150;
   $("pp-cuon").querySelectorAll("[data-size-ma]").forEach(el => {
     const sp = danhSach.find(x => String(x.ma) === el.dataset.sizeMa);
-    if (!du || !sp) return el.textContent = "";
-    const rieng = docBangSize(sp.bangSize);   // có bảng của shop thì ưu tiên
-    el.textContent = rieng.length ? goiYSize(rieng, cao, can) + " (bảng của shop)" : goiYChung(cao, can, sp.danhMuc === "Quần");
+    if (!sp || (!soDo.cao && !soDo.can)) return el.textContent = "";
+    if (!du) return el.textContent = "Nhập đủ chiều cao và cân nặng, ví dụ 168 và 55.";
+    const rieng = goiYSize(docBangSize(sp.bangSize), cao, can);
+    el.textContent = rieng ? rieng + " (bảng của shop)" : goiYChung(cao, can, sp.danhMuc === "Quần");
   });
 }
 $("pp-cuon").addEventListener("input", e => {
