@@ -269,6 +269,25 @@ body.khoa{position:fixed;left:0;right:0;overflow:hidden}
 .chi-tiet .gia b{font-size:24px}
 .chi-tiet .gia s{font-size:15px}
 .ghi-chu{font-size:12.5px;color:var(--phu)}
+#mua-set h2{margin-bottom:10px}
+.set-ngang{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 16px 4px;scroll-padding:0 16px}
+.set-ngang::-webkit-scrollbar{display:none}
+.set-the{flex:0 0 44%;max-width:200px;scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;padding:0 0 8px;border:1px solid var(--vien);border-radius:14px;overflow:hidden;background:var(--nga);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.set-anh{display:block;width:100%;aspect-ratio:3/4;overflow:hidden;background:#ccc;margin-bottom:6px}
+.set-anh>*,.set-nho>*{display:flex;width:100%;height:100%;object-fit:cover}
+.set-the b,.set-the small{padding:0 10px}
+.set-the b{font-size:13.5px;line-height:1.35}
+.set-the small{font-size:12px;color:var(--phu)}
+.set-ghi-chu{font-size:13.5px;margin:6px 0}
+.set-mon{list-style:none;margin:10px 0;padding:0}
+.set-mon li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--vien)}
+.set-ten{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13.5px;line-height:1.35;text-align:left;cursor:pointer}
+.set-ten small{display:block;font-size:12px;color:var(--phu)}
+.set-nho{flex:none;width:52px;height:68px;border-radius:8px;overflow:hidden;background:#ccc;font-size:10px}
+.set-mua{flex:none;display:flex;flex-direction:column;gap:6px}
+.set-mua .nut{min-height:44px;min-width:72px;padding:0 12px;font-size:13px}
+.ve-set{min-height:44px;margin:-6px 0 4px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.chan-mua[hidden]{display:none}
 .phoi-luoi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
 .phoi-mon{display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer;min-width:0}
 .phoi-anh{display:block;position:relative;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#ccc}
@@ -334,6 +353,11 @@ body.khoa{position:fixed;left:0;right:0;overflow:hidden}
   </header>
 
   <!-- TẦNG 2: TỦ ĐỒ -->
+  <section id="mua-set" hidden>
+    <h2>Mua theo set</h2>
+    <div class="set-ngang" id="set-ngang"></div>
+  </section>
+
   <section id="tu-do">
     <button type="button" class="dai-tet" id="dai-tet" aria-pressed="false" hidden>
       <span>🌸 Đồ mặc Tết</span><small id="dai-tet-chu"></small>
@@ -494,6 +518,9 @@ const BIEU_MAU = {
    Dòng đầu của bảng là tên cột (xem file mau-google-sheet.csv).
    Để trống "" thì trang dùng danh sách mẫu ở mục 6.                        */
 const GOOGLE_SHEET_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSh8IaFddf-mk0PjV3HU58YkIAEReMQA90Z4CXuAOU3-xEb3w5io0iF0ClunMvkHc-LvUf6eXLOtMHG/pub?gid=1817388490&single=true&output=csv";
+// Tab "Set" (mỗi set một dòng: Set, Tên set, Ảnh set, Ghi chú, Link video). Công bố tab đó dạng CSV rồi dán link vào đây.
+// Để trống: set vẫn hiện, lấy ảnh món đầu tiên và tên "Set 01".
+const GOOGLE_SHEET_SET_CSV = "";
 
 /* 6) DANH SÁCH SẢN PHẨM DỰ PHÒNG (chỉ dùng khi mục 5 để trống)
    Thêm món mới: sao chép nguyên 1 mục từ dấu { đến dấu }, rồi điền lại.
@@ -702,6 +729,24 @@ const linkAnh = v => {  // đổi link chia sẻ Google Drive thành link ảnh
   return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000` : v;
 };
 
+// Tab "Set": mã set → tên, ảnh mặc nguyên set, ghi chú, video
+const COT_SET = { set: "ma", tenset: "ten", anhset: "anh", ghichu: "ghiChu", linkvideo: "linkVideo" };
+function chuyenThanhSet(csv) {
+  const [tieuDe, ...hang] = docCSV(csv);
+  const cot = tieuDe.map(t => COT_SET[boDau(t).replace(/ /g, "")]);
+  if (!cot.includes("ma")) throw new Error("bang-sai-cot");
+  const kq = {};
+  hang.forEach(h => {
+    const b = {};
+    cot.forEach((k, i) => { if (k) b[k] = (h[i] || "").trim(); });
+    if (!b.ma) return;
+    b.anh = linkAnh(b.anh || "");
+    b.linkVideo = themHttps(b.linkVideo || "");
+    kq[b.ma.toUpperCase()] = b;
+  });
+  return kq;
+}
+
 function chuyenThanhSanPham(csv) {
   const [tieuDe, ...hang] = docCSV(csv);
   const cot = tieuDe.map(t => COT[boDau(t).replace(/ /g, "")]);
@@ -719,6 +764,21 @@ function chuyenThanhSanPham(csv) {
     for (const k of ["anhBia", "anhChatVai"]) sp[k] = linkAnh(sp[k] || "");
     return sp;
   }).filter(sp => sp.ma && sp.ten);
+}
+
+let thongTinSet = {};
+async function taiThongTinSet(url = GOOGLE_SHEET_SET_CSV.trim()) {
+  if (!url) return;
+  const khoLuu = "synel-set:" + url;
+  if (!Object.keys(thongTinSet).length) try { thongTinSet = chuyenThanhSet(localStorage.getItem(khoLuu)); } catch {}
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return;
+    const csv = await res.text();
+    thongTinSet = chuyenThanhSet(csv);
+    try { localStorage.setItem(khoLuu, csv); } catch {}
+    veDaiSet();
+  } catch {}
 }
 
 async function taiSanPham(url = GOOGLE_SHEET_CSV.trim()) {
@@ -743,6 +803,7 @@ async function taiSanPham(url = GOOGLE_SHEET_CSV.trim()) {
   } finally {
     clearTimeout(hen);
     veLuoi();
+    veDaiSet();
     moTuLink(true);
   }
 }
@@ -886,23 +947,88 @@ function htmlPhoiCung(sp) {
     `<button type="button" class="phoi-mon" data-ma="${sach(s.ma)}"><span class="phoi-anh">${htmlAnh(s.anhBia, s.ten, "Ảnh")}</span><span>${sach(s.ten)}</span></button>`).join("")}</div></div>`;
 }
 
+// ---------- Mua theo set ----------
+// Chỉ hiện set có từ 2 món trở lên
+function cacSet() {
+  const nhom = {};
+  danhSach.forEach(sp => new Set(maSet(sp)).forEach(m => (nhom[m] = nhom[m] || []).push(sp)));
+  return Object.keys(nhom).filter(m => nhom[m].length > 1).sort().map(ma => {
+    const b = thongTinSet[ma] || {};
+    const mon = nhom[ma].slice().sort((a, c) => String(a.ma).localeCompare(String(c.ma)));
+    return { ma, mon, ten: b.ten || "Set " + ma.replace(/^S(?=\d)/, ""), anh: b.anh || (mon.find(s => s.anhBia) || {}).anhBia || "",
+      ghiChu: b.ghiChu || "", linkVideo: b.linkVideo || "" };
+  });
+}
+let daiSetCu = "";
+function veDaiSet() {
+  const html = cacSet().map(b =>
+    `<button type="button" class="set-the" data-set="${sach(b.ma)}"><span class="set-anh">${htmlAnh(b.anh, b.ten, "Ảnh set")}</span><b>${sach(b.ten)}</b><small>${b.mon.length} món</small></button>`).join("");
+  $("mua-set").hidden = !html;
+  if (html !== daiSetCu) $("set-ngang").innerHTML = daiSetCu = html;   // giữ vị trí vuốt khi tự cập nhật
+}
+$("set-ngang").addEventListener("click", e => {
+  const nut = e.target.closest(".set-the");
+  const b = nut && cacSet().find(x => x.ma === nut.dataset.set);
+  if (!b || lop || dangDong) return;
+  nutTruocDo = nut;
+  setDangXem = b.ma;
+  veSet(b);
+  hienLop($("nen-mo"), $("nut-dong"));
+});
+
+let setDangXem = "";   // set vừa mở, để quay lại từ chi tiết món
+function veSet(b) {
+  const video = linkHopLe(b.linkVideo);
+  const nutMua = (link, chu) => link
+    ? `<a class="nut" href="${sach(link)}" target="_blank" rel="sponsored nofollow noopener">${chu}</a>` : "";
+  $("pp-cuon").innerHTML = `
+    <div class="truot-khung"><div class="truot" id="truot"><div class="trang-anh">${htmlAnh(b.anh, b.ten, "Ảnh set")}</div></div></div>
+    <div class="chi-tiet">
+      <div class="nhan"><span>${b.mon.length} món</span></div>
+      <h2 id="pp-ten">${sach(b.ten)}</h2>
+      ${b.ghiChu ? `<p class="set-ghi-chu">${sach(b.ghiChu)}</p>` : ""}
+      ${video ? `<a class="nut vien rong-100" href="${sach(video)}" target="_blank" rel="noopener">▶ Xem video mặc thử</a>` : ""}
+      <ul class="set-mon">${b.mon.map(s => {
+        const tiktok = linkHopLe(s.linkTikTokShop), shopee = linkHopLe(s.linkShopee);
+        const mua = tiktok && shopee ? nutMua(tiktok, "TikTok") + nutMua(shopee, "Shopee")
+          : nutMua(tiktok || shopee, "Mua") || `<span class="ghi-chu">Tạm hết</span>`;
+        return `<li><button type="button" class="set-ten" data-ma="${sach(s.ma)}"><span class="set-nho">${htmlAnh(s.anhBia, s.ten, "Ảnh")}</span><span>${sach(s.ten)}<small>Mã ${sach(s.ma)} · xem chi tiết</small></span></button><span class="set-mua">${mua}</span></li>`;
+      }).join("")}</ul>
+      <p class="ghi-chu">Link tiếp thị liên kết</p>
+    </div>`;
+  $("pp-chan").hidden = true;
+  ganNenAnh();
+}
+function ganNenAnh() {
+  $("truot").querySelectorAll("img").forEach(img =>
+    img.parentElement.style.setProperty("--anh", `url(${JSON.stringify(img.src)})`));
+}
+
 function moPopup(ma, nutGoi) {
   const sp = danhSach.find(s => String(s.ma) === ma);
   if (!sp || lop || dangDong) return;
   nutTruocDo = nutGoi;
+  setDangXem = "";
   veChiTiet(sp);
   hienLop($("nen-mo"), $("nut-dong"));
   $("truot").scrollLeft = 0;
 }
 
-// Bấm một món trong "Phối cùng": đổi nội dung popup, đóng vẫn về đúng chỗ cũ
+// Bấm một món trong "Phối cùng" hoặc trong set: đổi nội dung popup, đóng vẫn về đúng chỗ cũ
 $("pp-cuon").addEventListener("click", e => {
-  const nut = e.target.closest(".phoi-mon");
-  const sp = nut && danhSach.find(s => String(s.ma) === nut.dataset.ma);
-  if (!sp) return;
-  veChiTiet(sp);
+  const nut = e.target.closest(".phoi-mon, .set-ten, .ve-set");
+  if (!nut) return;
+  if (nut.classList.contains("ve-set")) {
+    const b = cacSet().find(x => x.ma === setDangXem);
+    if (!b) return;
+    veSet(b);
+  } else {
+    const sp = danhSach.find(s => String(s.ma) === nut.dataset.ma);
+    if (!sp) return;
+    veChiTiet(sp);
+    $("truot").scrollLeft = 0;
+  }
   $("pp-cuon").scrollTop = 0;
-  $("truot").scrollLeft = 0;
   $("nut-dong").focus({ preventScroll: true });
 });
 
@@ -926,6 +1052,7 @@ function veChiTiet(sp) {
       </div>
     </div>
     <div class="chi-tiet">
+      ${setDangXem ? `<button type="button" class="ve-set">‹ Về set</button>` : ""}
       <div class="nhan">
         <span>Mã ${sach(sp.ma)}</span>
         ${sp.hot ? `<span class="do">HOT</span>` : ""}
@@ -943,14 +1070,14 @@ function veChiTiet(sp) {
 
   const mua = (link, chu, kieu) => link
     ? `<a class="nut ${kieu}" href="${sach(link)}" target="_blank" rel="sponsored nofollow noopener">${chu}</a>` : "";
+  $("pp-chan").hidden = false;
   $("pp-chan").innerHTML = tiktok || shopee
     ? mua(tiktok, "Mua tại TikTok Shop", "") + mua(shopee, "Mua tại Shopee", "vien") +
       `<p class="ghi-chu">Link tiếp thị liên kết</p>`
     : `<div class="het-hang">Tạm hết hàng</div>`;
 
   const truot = $("truot");
-  truot.querySelectorAll("img").forEach(img =>
-    img.parentElement.style.setProperty("--anh", `url(${JSON.stringify(img.src)})`));
+  ganNenAnh();
   truot.addEventListener("scroll", () => {
     const trang = Math.round(truot.scrollLeft / truot.clientWidth);
     $("pp-cuon").querySelectorAll(".cham button").forEach((b, i) => b.setAttribute("aria-current", i === trang));
@@ -1171,9 +1298,11 @@ $("bieu-mau").addEventListener("submit", async e => {
 });
 
 veLuoi();
+veDaiSet();
+taiThongTinSet();
 taiSanPham();
 // Tự đọc lại bảng: khi người xem quay lại trang, và mỗi 2 phút nếu trang đang mở
-const docLai = () => { if (document.visibilityState === "visible") taiSanPham(); };
+const docLai = () => { if (document.visibilityState === "visible") { taiSanPham(); taiThongTinSet(); } };
 document.addEventListener("visibilitychange", docLai);
 setInterval(docLai, 120000);
 danhDauKhuVuc();
