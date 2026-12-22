@@ -520,7 +520,7 @@ const BIEU_MAU = {
 const GOOGLE_SHEET_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSh8IaFddf-mk0PjV3HU58YkIAEReMQA90Z4CXuAOU3-xEb3w5io0iF0ClunMvkHc-LvUf6eXLOtMHG/pub?gid=1817388490&single=true&output=csv";
 // Tab "Set" (mỗi set một dòng: Set, Tên set, Mã món, Ảnh set, Ghi chú, Link video). Mã món ghi dạng 001; 002; 003. Công bố tab đó dạng CSV rồi dán link vào đây.
 // Để trống: set vẫn hiện, lấy ảnh món đầu tiên và tên "Set 01".
-const GOOGLE_SHEET_SET_CSV = "";
+const GOOGLE_SHEET_SET_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSh8IaFddf-mk0PjV3HU58YkIAEReMQA90Z4CXuAOU3-xEb3w5io0iF0ClunMvkHc-LvUf6eXLOtMHG/pub?gid=633304232&single=true&output=csv";
 
 /* 6) DANH SÁCH SẢN PHẨM DỰ PHÒNG (chỉ dùng khi mục 5 để trống)
    Thêm món mới: sao chép nguyên 1 mục từ dấu { đến dấu }, rồi điền lại.
@@ -741,6 +741,7 @@ function chuyenThanhSet(csv) {
     cot.forEach((k, i) => { if (k) b[k] = (h[i] || "").trim(); });
     if (!b.ma) return;
     b.anh = linkAnh(b.anh || "");
+    if (!/^(https?:\/\/|anh\/)/i.test(b.anh)) b.anh = "";   // ô ghi chữ, không phải link: dùng ảnh món đầu tiên
     b.maMon = String(b.maMon || "").split(/[,;+\s]+/).filter(Boolean).map(m => /^\d+$/.test(m) ? m.padStart(3, "0") : m);
     b.linkVideo = themHttps(b.linkVideo || "");
     kq[b.ma.toUpperCase()] = b;
