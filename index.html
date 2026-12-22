@@ -1000,15 +1000,18 @@ function goiYChung(cao, can, laQuan) {
   const to = can > cuoi.can[1] || (!laQuan && cao > cuoi.cao[1]);
   const beHon = can < dau.can[0] && (laQuan || cao < dau.cao[0]);
   const nhac = to ? ". Có thể hơi chật, bạn hỏi thêm shop" : beHon ? ". Có thể hơi rộng, bạn hỏi thêm shop" : "";
-  if (laQuan) return `Size gợi ý: ${B[iCan].ten} (quần số ${B[iCan].quan})` + nhac;
+  if (laQuan) return `Size gợi ý: ${B[iCan].ten} (quần số ${B[iCan].quan})` + (nhac || ". Đo thêm vòng eo để chắc hơn");
   const lon = B[Math.max(iCao, iCan)].ten, nho = B[Math.min(iCao, iCan)].ten;
-  return "Size gợi ý: " + lon + (nhac || (lon !== nho ? `. Thích mặc ôm thì chọn ${nho}` : ""));
+  if (!nhac && lon === nho && lon === cuoi.ten) return `Size gợi ý: ${lon}. Vừa người theo bảng size`;
+  return "Size gợi ý: " + lon + (nhac || (lon !== nho ? `. Thích mặc ôm thì chọn ${nho}, thích thoải mái thì chọn ${lon}`
+    : ". Vừa người; thích mặc rộng thì tăng một size"));
 }
 // Bảng riêng của shop (cột "Bảng size"): trả về "" nếu số đo không khớp size nào
 function goiYSize(bang, cao, can) {
   const trong = (k, n) => !k || (n >= k[0] && n <= k[1]);
   const hop = bang.filter(z => trong(z.cao, cao) && trong(z.can, can));
-  return hop.length ? "Size gợi ý: " + hop.map(z => z.ten).join(" hoặc ") : "";
+  if (!hop.length) return "";
+  return "Size gợi ý: " + hop.map(z => z.ten).join(" hoặc ") + (hop.length > 1 ? ". Thích ôm chọn size nhỏ, thích rộng chọn size lớn" : "");
 }
 let soDo = { cao: "", can: "" };   // chỉ lưu trên máy người xem
 try { soDo = { ...soDo, ...JSON.parse(localStorage.getItem("synel-so-do")) }; } catch {}
