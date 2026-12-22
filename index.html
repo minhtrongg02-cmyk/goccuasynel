@@ -983,7 +983,25 @@ function docBangSize(chu) {
     return size.cao || size.can ? size : null;
   }).filter(Boolean);
 }
-// Chỉ trả lời theo đúng bảng, không đoán khi số đo nằm ngoài
+// Quy tắc chung (bảng size nam phổ thông, tham khảo shopee.vn/blog/bang-size-quan-ao-nam). Sửa số ở đây nếu cần.
+const BANG_SIZE_CHUNG = [
+  { ten: "S",   cao: [160, 165], can: [50, 55], quan: "28–29" },
+  { ten: "M",   cao: [166, 170], can: [56, 62], quan: "30–31" },
+  { ten: "L",   cao: [171, 175], can: [63, 70], quan: "32–33" },
+  { ten: "XL",  cao: [176, 180], can: [71, 78], quan: "34–36" },
+  { ten: "XXL", cao: [181, 185], can: [79, 85], quan: "37–38" },
+];
+// Áo: chiều cao và cân nặng lệch size thì lấy size lớn hơn. Quần: tính theo cân nặng.
+function goiYChung(cao, can, laQuan) {
+  const B = BANG_SIZE_CHUNG, cuoi = B[B.length - 1], dau = B[0];
+  if (cao > cuoi.cao[1] || can > cuoi.can[1] || (cao < dau.cao[0] && can < dau.can[0]))
+    return "Số đo nằm ngoài bảng size chung, bạn hỏi shop trước khi mua.";
+  const iCao = B.findIndex(z => Math.floor(cao) <= z.cao[1]), iCan = B.findIndex(z => Math.floor(can) <= z.can[1]);
+  if (laQuan) return `Size gợi ý: ${B[iCan].ten} (quần số ${B[iCan].quan})`;
+  const lon = B[Math.max(iCao, iCan)].ten, nho = B[Math.min(iCao, iCan)].ten;
+  return "Size gợi ý: " + lon + (lon !== nho ? `. Thích mặc ôm thì chọn ${nho}` : "");
+}
+// Bảng riêng của shop (cột "Bảng size"): chỉ trả lời theo đúng bảng
 function goiYSize(bang, cao, can) {
   const trong = (k, n) => !k || (n >= k[0] && n <= k[1]);
   const hop = bang.filter(z => trong(z.cao, cao) && trong(z.can, can));
@@ -1002,14 +1020,16 @@ const htmlNhapSize = () => `
       <label>Chiều cao (cm)<input type="text" inputmode="decimal" data-so="cao" value="${sach(soDo.cao)}" placeholder="168" autocomplete="off"></label>
       <label>Cân nặng (kg)<input type="text" inputmode="decimal" data-so="can" value="${sach(soDo.can)}" placeholder="55" autocomplete="off"></label>
     </div>
-    <p class="ghi-chu">Theo bảng size của shop, chỉ để tham khảo.</p>
+    <p class="ghi-chu">Chỉ để tham khảo, mỗi shop may một khác.</p>
   </div>`;
 function capNhatSize() {
   const cao = soCao(soDo.cao), can = parseFloat(String(soDo.can).replace(",", "."));
   const du = cao >= 100 && cao <= 220 && can >= 30 && can <= 150;
   $("pp-cuon").querySelectorAll("[data-size-ma]").forEach(el => {
     const sp = danhSach.find(x => String(x.ma) === el.dataset.sizeMa);
-    el.textContent = du && sp ? goiYSize(docBangSize(sp.bangSize), cao, can) : "";
+    if (!du || !sp) return el.textContent = "";
+    const rieng = docBangSize(sp.bangSize);   // có bảng của shop thì ưu tiên
+    el.textContent = rieng.length ? goiYSize(rieng, cao, can) + " (bảng của shop)" : goiYChung(cao, can, sp.danhMuc === "Quần");
   });
 }
 $("pp-cuon").addEventListener("input", e => {
@@ -1019,7 +1039,7 @@ $("pp-cuon").addEventListener("input", e => {
   try { localStorage.setItem("synel-so-do", JSON.stringify(soDo)); } catch {}
   capNhatSize();
 });
-const coBangSize = sp => docBangSize(sp.bangSize).length > 0;
+const coBangSize = sp => sp.danhMuc !== "Phụ kiện" || docBangSize(sp.bangSize).length > 0;
 const htmlKetQua = sp => `<p class="ket-qua-size" data-size-ma="${sach(sp.ma)}" aria-live="polite"></p>`;
 
 // ---------- Mua theo set ----------
