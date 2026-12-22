@@ -1,0 +1,7 @@
+*
+!.gitignore
+!index.html
+!anh/
+anh/*
+!anh/avatar.jpg
+!anh/bia.jpg
