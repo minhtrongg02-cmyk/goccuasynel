@@ -269,6 +269,10 @@ body.khoa{position:fixed;left:0;right:0;overflow:hidden}
 .chi-tiet .gia b{font-size:24px}
 .chi-tiet .gia s{font-size:15px}
 .ghi-chu{font-size:12.5px;color:var(--phu)}
+.phoi-luoi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.phoi-mon{display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer;min-width:0}
+.phoi-anh{display:block;position:relative;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#ccc}
+.phoi-anh>*{width:100%;height:100%;object-fit:cover}
 .y{border-top:1px solid var(--vien);padding:10px 0;margin-top:2px}
 .y h3{font-size:14px;text-transform:uppercase;letter-spacing:.06em}
 .y p{white-space:pre-line;overflow-wrap:anywhere}
@@ -685,7 +689,7 @@ const COT = {
   giagoc: "giaGoc", giakhuyenmai: "giaKhuyenMai", ngaycapnhatgia: "ngayCapNhatGia",
   chatlieu: "chatLieu", formdang: "formDang", luuysize: "luuYSize",
   linkvideo: "linkVideo", linktiktokshop: "linkTikTokShop", linkshopee: "linkShopee",
-  uudai: "uuDai", tet: "tet",
+  uudai: "uuDai", tet: "tet", set: "set",
 };
 const soTien = v => {   // nhận "150000", "150.000 ₫", "150k"
   const t = String(v).toLowerCase().replace(/\s|₫|đ|vnd/g, "");
@@ -872,11 +876,37 @@ function hienLop(el, nutDong) {
   nutDong.focus({ preventScroll: true });
 }
 
+// Các món cùng set: cột "Set" trên bảng, một món có thể thuộc nhiều set ("S01, S02")
+const maSet = sp => String(sp.set || "").toUpperCase().split(/[,;\n]/).map(t => t.trim()).filter(Boolean);
+function htmlPhoiCung(sp) {
+  const cua = maSet(sp);
+  const ds = danhSach.filter(s => s.ma !== sp.ma && maSet(s).some(m => cua.includes(m)));
+  if (!ds.length) return "";
+  return `<div class="y phoi"><h3>Phối cùng</h3><div class="phoi-luoi">${ds.map(s =>
+    `<button type="button" class="phoi-mon" data-ma="${sach(s.ma)}"><span class="phoi-anh">${htmlAnh(s.anhBia, s.ten, "Ảnh")}</span><span>${sach(s.ten)}</span></button>`).join("")}</div></div>`;
+}
+
 function moPopup(ma, nutGoi) {
   const sp = danhSach.find(s => String(s.ma) === ma);
   if (!sp || lop || dangDong) return;
   nutTruocDo = nutGoi;
+  veChiTiet(sp);
+  hienLop($("nen-mo"), $("nut-dong"));
+  $("truot").scrollLeft = 0;
+}
 
+// Bấm một món trong "Phối cùng": đổi nội dung popup, đóng vẫn về đúng chỗ cũ
+$("pp-cuon").addEventListener("click", e => {
+  const nut = e.target.closest(".phoi-mon");
+  const sp = nut && danhSach.find(s => String(s.ma) === nut.dataset.ma);
+  if (!sp) return;
+  veChiTiet(sp);
+  $("pp-cuon").scrollTop = 0;
+  $("truot").scrollLeft = 0;
+  $("nut-dong").focus({ preventScroll: true });
+});
+
+function veChiTiet(sp) {
   const g = tinhGia(sp);
   const video = linkHopLe(sp.linkVideo);
   const tiktok = linkHopLe(sp.linkTikTokShop);
@@ -908,6 +938,7 @@ function moPopup(ma, nutGoi) {
       ${[["Chất liệu", sp.chatLieu], ["Form dáng", sp.formDang], ["Lưu ý chọn size", sp.luuYSize]]
         .filter(([, v]) => v).map(([ten, v]) => `<div class="y"><h3>${ten}</h3><p>${sach(v)}</p></div>`).join("")}
       ${video ? `<a class="nut vien rong-100" href="${sach(video)}" target="_blank" rel="noopener">▶ Xem video review</a>` : ""}
+      ${htmlPhoiCung(sp)}
     </div>`;
 
   const mua = (link, chu, kieu) => link
@@ -924,9 +955,6 @@ function moPopup(ma, nutGoi) {
     const trang = Math.round(truot.scrollLeft / truot.clientWidth);
     $("pp-cuon").querySelectorAll(".cham button").forEach((b, i) => b.setAttribute("aria-current", i === trang));
   }, { passive: true });
-
-  hienLop($("nen-mo"), $("nut-dong"));
-  truot.scrollLeft = 0;
 }
 
 function anPopup() {
