@@ -288,6 +288,11 @@ body.khoa{position:fixed;left:0;right:0;overflow:hidden}
 .set-mua .nut{min-height:44px;min-width:72px;padding:0 12px;font-size:13px}
 .ve-set{min-height:44px;margin:-6px 0 4px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 .chan-mua[hidden]{display:none}
+.so-do{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.so-do label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.so-do input{width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--vien);border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:16px}
+.ket-qua-size{display:block;font-weight:600;font-size:13.5px;margin:6px 0}
+.ket-qua-size:empty{display:none}
 .phoi-luoi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
 .phoi-mon{display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer;min-width:0}
 .phoi-anh{display:block;position:relative;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#ccc}
@@ -716,7 +721,7 @@ const COT = {
   giagoc: "giaGoc", giakhuyenmai: "giaKhuyenMai", ngaycapnhatgia: "ngayCapNhatGia",
   chatlieu: "chatLieu", formdang: "formDang", luuysize: "luuYSize",
   linkvideo: "linkVideo", linktiktokshop: "linkTikTokShop", linkshopee: "linkShopee",
-  uudai: "uuDai", tet: "tet", set: "set",
+  uudai: "uuDai", tet: "tet", set: "set", bangsize: "bangSize",
 };
 const soTien = v => {   // nhận "150000", "150.000 ₫", "150k"
   const t = String(v).toLowerCase().replace(/\s|₫|đ|vnd/g, "");
@@ -953,6 +958,70 @@ function htmlPhoiCung(sp) {
     `<button type="button" class="phoi-mon" data-ma="${sach(s.ma)}"><span class="phoi-anh">${htmlAnh(s.anhBia, s.ten, "Ảnh")}</span><span>${sach(s.ten)}</span></button>`).join("")}</div></div>`;
 }
 
+// ---------- Gợi ý size theo bảng size của shop ----------
+// Cột "Bảng size": mỗi size cách nhau bằng dấu ;  Ví dụ: M: 1m62-1m70, 55-62kg; L: 1m68-1m76, 62-70kg
+const soCao = v => {   // "1m68", "1m7", "1.68", "168" → 168
+  const t = String(v).toLowerCase().replace(/\s|cm/g, "");
+  const m = t.match(/^([12])(?:m|[.,])(\d{1,2})m?$/);
+  if (m) return Number(m[1]) * 100 + Number(m[2].padEnd(2, "0"));
+  return /^\d{3}$/.test(t) ? Number(t) : 0;
+};
+function docBangSize(chu) {
+  return String(chu || "").split(/[;\n]/).map(dong => {
+    const i = dong.indexOf(":");
+    if (i < 1) return null;
+    const size = { ten: dong.slice(0, i).trim() };
+    dong.slice(i + 1).split(/,\s+|\/|\|/).forEach(phan => {
+      const kg = /kg/i.test(phan);
+      const khoang = phan.toLowerCase().replace(/kg|\s/g, "").split(/[-–~]|đến/);
+      if (khoang.length !== 2) return;
+      // "50-60": thiếu "kg" vẫn hiểu là cân nặng nếu cả hai số dưới 100
+      const can = khoang.map(Number), cao = khoang.map(soCao);
+      if ((kg || can.every(n => n < 100)) && can.every(n => n > 0)) size.can = can;
+      else if (cao.every(n => n > 0)) size.cao = cao;
+    });
+    return size.cao || size.can ? size : null;
+  }).filter(Boolean);
+}
+// Chỉ trả lời theo đúng bảng, không đoán khi số đo nằm ngoài
+function goiYSize(bang, cao, can) {
+  const trong = (k, n) => !k || (n >= k[0] && n <= k[1]);
+  const hop = bang.filter(z => trong(z.cao, cao) && trong(z.can, can));
+  if (hop.length) return "Size gợi ý: " + hop.map(z => z.ten).join(" hoặc ");
+  const theoCao = bang.filter(z => z.cao && trong(z.cao, cao)).map(z => z.ten).join("/");
+  const theoCan = bang.filter(z => z.can && trong(z.can, can)).map(z => z.ten).join("/");
+  if (theoCao && theoCan) return `Chiều cao hợp size ${theoCao}, cân nặng hợp size ${theoCan}. Bạn hỏi shop trước khi mua.`;
+  return "Số đo nằm ngoài bảng size, bạn hỏi shop trước khi mua.";
+}
+let soDo = { cao: "", can: "" };   // chỉ lưu trên máy người xem
+try { soDo = { ...soDo, ...JSON.parse(localStorage.getItem("synel-so-do")) }; } catch {}
+const htmlNhapSize = () => `
+  <div class="y chon-size">
+    <h3>Chọn size giúp bạn</h3>
+    <div class="so-do">
+      <label>Chiều cao (cm)<input type="text" inputmode="decimal" data-so="cao" value="${sach(soDo.cao)}" placeholder="168" autocomplete="off"></label>
+      <label>Cân nặng (kg)<input type="text" inputmode="decimal" data-so="can" value="${sach(soDo.can)}" placeholder="55" autocomplete="off"></label>
+    </div>
+    <p class="ghi-chu">Theo bảng size của shop, chỉ để tham khảo.</p>
+  </div>`;
+function capNhatSize() {
+  const cao = soCao(soDo.cao), can = parseFloat(String(soDo.can).replace(",", "."));
+  const du = cao >= 100 && cao <= 220 && can >= 30 && can <= 150;
+  $("pp-cuon").querySelectorAll("[data-size-ma]").forEach(el => {
+    const sp = danhSach.find(x => String(x.ma) === el.dataset.sizeMa);
+    el.textContent = du && sp ? goiYSize(docBangSize(sp.bangSize), cao, can) : "";
+  });
+}
+$("pp-cuon").addEventListener("input", e => {
+  const loai = e.target.dataset.so;
+  if (!loai) return;
+  soDo[loai] = e.target.value.trim();
+  try { localStorage.setItem("synel-so-do", JSON.stringify(soDo)); } catch {}
+  capNhatSize();
+});
+const coBangSize = sp => docBangSize(sp.bangSize).length > 0;
+const htmlKetQua = sp => `<p class="ket-qua-size" data-size-ma="${sach(sp.ma)}" aria-live="polite"></p>`;
+
 // ---------- Mua theo set ----------
 // Chỉ hiện set có từ 2 món trở lên
 function cacSet() {
@@ -994,16 +1063,18 @@ function veSet(b) {
       <h2 id="pp-ten">${sach(b.ten)}</h2>
       ${b.ghiChu ? `<p class="set-ghi-chu">${sach(b.ghiChu)}</p>` : ""}
       ${video ? `<a class="nut vien rong-100" href="${sach(video)}" target="_blank" rel="noopener">▶ Xem video mặc thử</a>` : ""}
+      ${b.mon.some(coBangSize) ? htmlNhapSize() : ""}
       <ul class="set-mon">${b.mon.map(s => {
         const tiktok = linkHopLe(s.linkTikTokShop), shopee = linkHopLe(s.linkShopee);
         const mua = tiktok && shopee ? nutMua(tiktok, "TikTok") + nutMua(shopee, "Shopee")
           : nutMua(tiktok || shopee, "Mua") || `<span class="ghi-chu">Tạm hết</span>`;
-        return `<li><button type="button" class="set-ten" data-ma="${sach(s.ma)}"><span class="set-nho">${htmlAnh(s.anhBia, s.ten, "Ảnh")}</span><span>${sach(s.ten)}<small>Mã ${sach(s.ma)} · xem chi tiết</small></span></button><span class="set-mua">${mua}</span></li>`;
+        return `<li><button type="button" class="set-ten" data-ma="${sach(s.ma)}"><span class="set-nho">${htmlAnh(s.anhBia, s.ten, "Ảnh")}</span><span>${sach(s.ten)}<small>Mã ${sach(s.ma)} · xem chi tiết</small>${coBangSize(s) ? htmlKetQua(s).replace(/^<p/, "<span").replace(/p>$/, "span>") : ""}</span></button><span class="set-mua">${mua}</span></li>`;
       }).join("")}</ul>
       <p class="ghi-chu">Link tiếp thị liên kết</p>
     </div>`;
   $("pp-chan").hidden = true;
   ganNenAnh();
+  capNhatSize();
 }
 function ganNenAnh() {
   $("truot").querySelectorAll("img").forEach(img =>
@@ -1070,6 +1141,7 @@ function veChiTiet(sp) {
       ${g.km ? `<p class="ghi-chu">Giá tham khảo${sp.ngayCapNhatGia ? ", cập nhật ngày " + sach(sp.ngayCapNhatGia) : ""}. Giá trên sàn có thể thay đổi.</p>` : ""}
       ${[["Chất liệu", sp.chatLieu], ["Form dáng", sp.formDang], ["Lưu ý chọn size", sp.luuYSize]]
         .filter(([, v]) => v).map(([ten, v]) => `<div class="y"><h3>${ten}</h3><p>${sach(v)}</p></div>`).join("")}
+      ${coBangSize(sp) ? htmlNhapSize() + htmlKetQua(sp) : ""}
       ${video ? `<a class="nut vien rong-100" href="${sach(video)}" target="_blank" rel="noopener">▶ Xem video review</a>` : ""}
       ${htmlPhoiCung(sp)}
     </div>`;
@@ -1084,6 +1156,7 @@ function veChiTiet(sp) {
 
   const truot = $("truot");
   ganNenAnh();
+  capNhatSize();
   truot.addEventListener("scroll", () => {
     const trang = Math.round(truot.scrollLeft / truot.clientWidth);
     $("pp-cuon").querySelectorAll(".cham button").forEach((b, i) => b.setAttribute("aria-current", i === trang));
