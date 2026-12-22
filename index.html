@@ -518,7 +518,7 @@ const BIEU_MAU = {
    Dòng đầu của bảng là tên cột (xem file mau-google-sheet.csv).
    Để trống "" thì trang dùng danh sách mẫu ở mục 6.                        */
 const GOOGLE_SHEET_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSh8IaFddf-mk0PjV3HU58YkIAEReMQA90Z4CXuAOU3-xEb3w5io0iF0ClunMvkHc-LvUf6eXLOtMHG/pub?gid=1817388490&single=true&output=csv";
-// Tab "Set" (mỗi set một dòng: Set, Tên set, Ảnh set, Ghi chú, Link video). Công bố tab đó dạng CSV rồi dán link vào đây.
+// Tab "Set" (mỗi set một dòng: Set, Tên set, Mã món, Ảnh set, Ghi chú, Link video). Mã món ghi dạng 001; 002; 003. Công bố tab đó dạng CSV rồi dán link vào đây.
 // Để trống: set vẫn hiện, lấy ảnh món đầu tiên và tên "Set 01".
 const GOOGLE_SHEET_SET_CSV = "";
 
@@ -730,7 +730,7 @@ const linkAnh = v => {  // đổi link chia sẻ Google Drive thành link ảnh
 };
 
 // Tab "Set": mã set → tên, ảnh mặc nguyên set, ghi chú, video
-const COT_SET = { set: "ma", tenset: "ten", anhset: "anh", ghichu: "ghiChu", linkvideo: "linkVideo" };
+const COT_SET = { set: "ma", tenset: "ten", anhset: "anh", ghichu: "ghiChu", linkvideo: "linkVideo", mamon: "maMon" };
 function chuyenThanhSet(csv) {
   const [tieuDe, ...hang] = docCSV(csv);
   const cot = tieuDe.map(t => COT_SET[boDau(t).replace(/ /g, "")]);
@@ -741,6 +741,7 @@ function chuyenThanhSet(csv) {
     cot.forEach((k, i) => { if (k) b[k] = (h[i] || "").trim(); });
     if (!b.ma) return;
     b.anh = linkAnh(b.anh || "");
+    b.maMon = String(b.maMon || "").split(/[,;+\s]+/).filter(Boolean).map(m => /^\d+$/.test(m) ? m.padStart(3, "0") : m);
     b.linkVideo = themHttps(b.linkVideo || "");
     kq[b.ma.toUpperCase()] = b;
   });
@@ -937,8 +938,12 @@ function hienLop(el, nutDong) {
   nutDong.focus({ preventScroll: true });
 }
 
-// Các món cùng set: cột "Set" trên bảng, một món có thể thuộc nhiều set ("S01, S02")
-const maSet = sp => String(sp.set || "").toUpperCase().split(/[,;\n]/).map(t => t.trim()).filter(Boolean);
+// Set của một món: lấy theo cột "Mã món" ở tab Set. Chưa có tab Set thì dùng cột "Set" ở bảng sản phẩm.
+function maSet(sp) {
+  const tab = Object.entries(thongTinSet).filter(([, b]) => b.maMon && b.maMon.length);
+  if (tab.length) return tab.filter(([, b]) => b.maMon.includes(String(sp.ma))).map(([ma]) => ma);
+  return String(sp.set || "").toUpperCase().split(/[,;\n]/).map(t => t.trim()).filter(Boolean);
+}
 function htmlPhoiCung(sp) {
   const cua = maSet(sp);
   const ds = danhSach.filter(s => s.ma !== sp.ma && maSet(s).some(m => cua.includes(m)));
