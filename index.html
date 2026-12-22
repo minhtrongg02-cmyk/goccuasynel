@@ -490,6 +490,7 @@ const HIEU_UNG_TET = true;
 // 1) THÔNG TIN KÊNH
 const KENH = {
   ten: "Góc Của Synel",
+  tichXanh: true, // true = hiện dấu tích xanh TikTok, false = ẩn
   taiKhoan: "@goccuasynel",
   anhBiaKenh: "anh/bia.jpg",    // [Cần bổ sung] bỏ ảnh ngang tên bia.jpg vào thư mục "anh"
   anhDaiDien: "anh/avatar.jpg", // [Cần bổ sung] bỏ ảnh vuông tên avatar.jpg vào thư mục "anh"
@@ -671,7 +672,7 @@ function anhKenh(o, src, alt, khiLoi) {
 const khungCho = chu => `<div class="anh-trong"><span>${chu}</span></div>`;   // khi chưa có file ảnh
 anhKenh($("anh-bia-kenh"), KENH.anhBiaKenh, "Ảnh bìa " + KENH.ten, () => { $("anh-bia-kenh").innerHTML = khungCho("Ảnh bìa"); });
 anhKenh($("avatar"), KENH.anhDaiDien, "Logo " + KENH.ten, () => { $("avatar").innerHTML = khungCho("Logo"); });
-$("ten-kenh").textContent = KENH.ten;
+$("ten-kenh").innerHTML = `${KENH.ten} <span title="Đã xác minh" aria-label="Đã xác minh" style="display:inline-flex;align-items:center;width:20px;height:20px;flex-shrink:0;margin-left:4px;vertical-align:middle;filter:drop-shadow(0 0 5px rgba(32,213,236,0.75));"><svg viewBox="0 0 48 48" width="20" height="20" xmlns="http://www.w3.org/2000/svg" style="display:block;"><circle cx="24" cy="24" r="24" fill="#20D5EC"/><path d="M19.8 33.4L10.6 24.2l3.4-3.4 5.8 5.8 14.2-14.2 3.4 3.4z" fill="#FFFFFF"/></svg></span>`;
 $("tai-khoan").textContent = KENH.taiKhoan;
 $("tai-khoan").href = "https://www.tiktok.com/" + KENH.taiKhoan;
 $("dinh-vi").textContent = KENH.dinhVi;
